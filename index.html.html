@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Banker's Algorithm Simulator</title>
+<style>
+:root{--bg:#f5f7fb;--fg:#1c2433;--card:#fff;--mut:#667;--bd:#d8deea;--ac:#2f5fd0;--ok:#1f8a4c;--no:#c0392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161f;--fg:#e6eaf3;--card:#1b2230;--mut:#9aa5ba;--bd:#2c3649;--ac:#7aa2ff;--ok:#5fd08a;--no:#ff7b6b}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+header{padding:16px 20px}h1{margin:0;font-size:20px}p.s{margin:4px 0 0;color:var(--mut);font-size:13px}
+main{padding:0 20px 24px;display:grid;gap:14px;max-width:1000px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;overflow-x:auto}
+h3{margin:0 0 8px;font-size:14px}
+table{border-collapse:collapse;font-size:14px}th,td{border:1px solid var(--bd);padding:3px 6px;text-align:center}
+th{color:var(--mut);font-weight:600;font-size:12px}
+input[type=number]{width:46px;padding:4px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);text-align:center}
+.need{background:rgba(122,162,255,.12)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,select{padding:8px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font-size:14px}
+button.p{background:var(--ac);color:#fff;border:0;font-weight:600;cursor:pointer}
+.res{padding:10px;border-radius:8px;font-weight:600;margin-top:10px}
+.safe{background:rgba(31,138,76,.15);color:var(--ok)}.unsafe{background:rgba(192,57,43,.15);color:var(--no)}
+.step{font-size:13px;padding:6px 0;border-bottom:1px dashed var(--bd)}.step:last-child{border:0}
+code{background:var(--bg);padding:1px 5px;border-radius:4px}
+.seq span{display:inline-block;background:var(--ac);color:#fff;border-radius:6px;padding:3px 10px;margin:2px;font-weight:600}
+</style></head><body>
+<header><h1>🏦 Banker's Algorithm Simulator</h1>
+<p class="s">Deadlock avoidance: edit the matrices, check if the system is in a safe state, and test resource requests.</p></header>
+<main>
+<div class="card"><div class="row">
+<label>Processes <input type="number" id="np" min="1" max="8" value="5"></label>
+<label>Resources <input type="number" id="nr" min="1" max="5" value="3"></label>
+</div></div>
+<div class="card"><div id="mat"></div></div>
+<div class="card"><h3>1. Safety algorithm</h3>
+<button class="p" id="chk">Check safe state</button><div id="safeOut"></div></div>
+<div class="card"><h3>2. Resource-request algorithm</h3>
+<div class="row"><label>Process <select id="rp"></select></label><span id="rv"></span>
+<button class="p" id="req">Test request</button></div><div id="reqOut"></div></div>
+<div class="card"><h3>How it works</h3>
+<div class="step"><code>Need = Max − Allocation</code></div>
+<div class="step"><b>Safety:</b> Work = Available. Find a process with Need ≤ Work, let it finish, Work += its Allocation. Repeat. If all finish, the state is safe and the order is the safe sequence.</div>
+<div class="step"><b>Request:</b> check Request ≤ Need, then Request ≤ Available. Pretend to grant it (Available −= Request, Allocation += Request, Need −= Request) and run the safety check. Grant only if safe.</div></div>
+</main>
+<script>
+const EX={A:[[0,1,0],[2,0,0],[3,0,2],[2,1,1],[0,0,2]],M:[[7,5,3],[3,2,2],[9,0,2],[2,2,2],[4,3,3]],V:[3,3,2]};
+let n=5,r=3,A,M,V;const $=id=>document.getElementById(id),RN=i=>String.fromCharCode(65+i);
+function load(){n=5;r=3;A=EX.A.map(x=>[...x]);M=EX.M.map(x=>[...x]);V=[...EX.V];$("np").value=5;$("nr").value=3;draw()}
+function resize(){const nn=+$("np").value,nr=+$("nr").value;
+ const g=(a,i,j)=>(a[i]&&a[i][j])||0;
+ A=Array.from({length:nn},(_,i)=>Array.from({length:nr},(_,j)=>g(A,i,j)));
+ M=Array.from({length:nn},(_,i)=>Array.from({length:nr},(_,j)=>g(M,i,j)));
+ V=Array.from({length:nr},(_,j)=>V[j]||0);n=nn;r=nr;draw()}
+const need=()=>M.map((row,i)=>row.map((m,j)=>m-A[i][j]));
+function inp(arr,i,j){return `<input type="number" min="0" value="${arr[i][j]}" data-a="${arr==A?'A':'M'}" data-i="${i}" data-j="${j}">`}
+function draw(){
+ const N=need(),h=`<th>${[...Array(r)].map((_,j)=>RN(j)).join("</th><th>")}</th>`;
+ let t=`<table><tr><th>Process</th><th colspan="${r}">Allocation</th><th colspan="${r}">Max</th><th colspan="${r}">Need</th></tr><tr><th></th>${h+h+h}</tr>`;
+ for(let i=0;i<n;i++){t+=`<tr><th>P${i}</th>`+A[i].map((_,j)=>`<td>${inp(A,i,j)}</td>`).join("")+M[i].map((_,j)=>`<td>${inp(M,i,j)}</td>`).join("")+N[i].map(v=>`<td class="need" style="${v<0?'color:var(--no);font-weight:700':''}">${v}</td>`).join("")+"</tr>"}
+ t+=`</table><h3 style="margin-top:12px">Available</h3><table><tr>${h}</tr><tr>${V.map((v,j)=>`<td><input type="number" min="0" value="${v}" data-a="V" data-j="${j}"></td>`).join("")}</tr></table>`;
+ $("mat").innerHTML=t;
+ $("rp").innerHTML=[...Array(n)].map((_,i)=>`<option value="${i}">P${i}</option>`).join("");
+ $("rv").innerHTML=[...Array(r)].map((_,j)=>`${RN(j)} <input type="number" min="0" value="0" class="rq">`).join(" ");
+ $("mat").querySelectorAll("input").forEach(e=>e.onchange=()=>{const d=e.dataset,v=Math.max(0,+e.value||0);
+  if(d.a=="V")V[d.j]=v;else (d.a=="A"?A:M)[d.i][d.j]=v;draw()});
+}
+function safety(al,nd,av){let w=[...av],fin=Array(n).fill(false),seq=[],steps=[];
+ for(let k=0;k<n;k++){let f=-1;
+  for(let i=0;i<n;i++)if(!fin[i]&&nd[i].every((x,j)=>x<=w[j])){f=i;break}
+  if(f<0)break;
+  const before=[...w];w=w.map((x,j)=>x+al[f][j]);fin[f]=true;seq.push(f);
+  steps.push(`P${f}: Need [${nd[f]}] ≤ Work [${before}] → runs, then releases [${al[f]}] → Work = [${w}]`)}
+ return{safe:seq.length==n,seq,steps,stuck:fin.map((f,i)=>f?-1:i).filter(i=>i>=0),w}}
+function show(el,s){
+ el.innerHTML=`<div class="res ${s.safe?"safe":"unsafe"}">${s.safe?"✔ System is in a SAFE state":"✘ System is NOT safe (deadlock possible)"}</div>`+
+ (s.safe?`<div class="seq" style="margin-top:8px">Safe sequence: ${s.seq.map(i=>`<span>P${i}</span>`).join("→")}</div>`:`<div class="step">Stuck processes: ${s.stuck.map(i=>"P"+i)} (Need cannot be met by Work [${s.w}])</div>`)+
+ `<div style="margin-top:8px">${s.steps.map((x,i)=>`<div class="step"><b>Step ${i+1}.</b> ${x}</div>`).join("")}</div>`}
+$("chk").onclick=()=>show($("safeOut"),safety(A,need(),V));
+$("req").onclick=()=>{const p=+$("rp").value,q=[...document.querySelectorAll(".rq")].map(e=>+e.value||0),N=need(),o=$("reqOut");
+ const bad=m=>o.innerHTML=`<div class="res unsafe">✘ ${m}</div>`;
+ if(q.some((x,j)=>x>N[p][j]))return bad(`Request [${q}] exceeds P${p}'s remaining Need [${N[p]}]. Process exceeded its maximum claim.`);
+ if(q.some((x,j)=>x>V[j]))return bad(`Request [${q}] exceeds Available [${V}]. P${p} must wait.`);
+ const A2=A.map(x=>[...x]),N2=N.map(x=>[...x]),V2=V.map((x,j)=>x-q[j]);
+ q.forEach((x,j)=>{A2[p][j]+=x;N2[p][j]-=x});
+ const s=safety(A2,N2,V2);
+ o.innerHTML=`<div class="step">Pretend-grant [${q}] to P${p} → Available = [${V2}]</div>`;
+ const d=document.createElement("div");o.appendChild(d);show(d,s);
+ d.insertAdjacentHTML("afterbegin",`<div class="res ${s.safe?"safe":"unsafe"}" style="margin-bottom:6px">${s.safe?"Request can be GRANTED":"Request must be DENIED (leads to unsafe state)"}</div>`)};
+$("np").onchange=$("nr").onchange=resize;load();
+</script></body></html>
